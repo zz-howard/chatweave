@@ -83,6 +83,33 @@ data_struct!(CategorySeriesData { points: Vec<CategoryPoint> });
 data_struct!(DiagramNode { label: String });
 data_struct!(DiagramStep { nodes: Vec<DiagramNode> });
 data_struct!(DiagramData { steps: Vec<DiagramStep> });
+data_struct!(DiffHunk { old_start: Number, new_start: Number, rows: Vec<DiffRow> });
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum DiffRow {
+    Context {
+        text: String,
+        #[serde(flatten)]
+        extra: Map<String, Value>,
+    },
+    Add {
+        new: String,
+        #[serde(flatten)]
+        extra: Map<String, Value>,
+    },
+    Delete {
+        old: String,
+        #[serde(flatten)]
+        extra: Map<String, Value>,
+    },
+    Replace {
+        old: String,
+        new: String,
+        #[serde(flatten)]
+        extra: Map<String, Value>,
+    },
+}
+data_struct!(DiffData { path: String, hunks: Vec<DiffHunk> });
 data_struct!(StatusData {
     label: String,
     state: String
@@ -119,6 +146,7 @@ pub enum BlockData {
     Breakdown(BreakdownData),
     CategorySeries(CategorySeriesData),
     Diagram(DiagramData),
+    Diff(DiffData),
     Status(StatusData),
     Choice(ChoiceData),
     Confirmation(ConfirmationData),
@@ -144,6 +172,7 @@ impl BlockData {
             "breakdown" => parse!(BreakdownData, Breakdown),
             "category_series" => parse!(CategorySeriesData, CategorySeries),
             "diagram" => parse!(DiagramData, Diagram),
+            "diff" => parse!(DiffData, Diff),
             "status" => parse!(StatusData, Status),
             "choice" => parse!(ChoiceData, Choice),
             "confirmation" => parse!(ConfirmationData, Confirmation),
@@ -168,6 +197,7 @@ impl BlockData {
             Self::Breakdown(v) => value!(v),
             Self::CategorySeries(v) => value!(v),
             Self::Diagram(v) => value!(v),
+            Self::Diff(v) => value!(v),
             Self::Status(v) => value!(v),
             Self::Choice(v) => value!(v),
             Self::Confirmation(v) => value!(v),

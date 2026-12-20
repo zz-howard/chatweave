@@ -847,6 +847,22 @@ final Map<String, Object?> wireSchemas = {
       "if": {
         "properties": {
           "type": {
+            "const": "diff"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/diffData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
             "const": "status"
           }
         }
@@ -1019,6 +1035,7 @@ final Map<String, Object?> wireSchemas = {
             "breakdown",
             "category_series",
             "diagram",
+            "diff",
             "status",
             "choice",
             "confirmation",
@@ -1538,6 +1555,14 @@ final Map<String, Object?> wireSchemas = {
         }
       }
     },
+    "metricValue": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ],
+      "maxLength": 64
+    },
     "metricData": {
       "type": "object",
       "required": [
@@ -1550,18 +1575,31 @@ final Map<String, Object?> wireSchemas = {
           "$ref": "#/$defs/label"
         },
         "value": {
-          "type": [
-            "number",
-            "string",
-            "null"
-          ],
-          "maxLength": 64
+          "$ref": "#/$defs/metricValue"
         },
         "unit": {
           "$ref": "#/$defs/unit"
         },
         "format": {
           "$ref": "#/$defs/valueFormat"
+        },
+        "previous": {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/metricValue"
+            },
+            "label": {
+              "$ref": "#/$defs/label"
+            },
+            "asOf": {
+              "$ref": "#/$defs/temporal"
+            }
+          }
         },
         "delta": {
           "type": "object",
@@ -1623,6 +1661,161 @@ final Map<String, Object?> wireSchemas = {
         },
         "summary": {
           "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "diffLine": {
+      "type": "string",
+      "maxLength": 2000,
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    },
+    "diffRow": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "context"
+            },
+            "text": {
+              "$ref": "#/$defs/diffLine"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "new"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "add"
+            },
+            "new": {
+              "$ref": "#/$defs/diffLine"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "old"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "delete"
+            },
+            "old": {
+              "$ref": "#/$defs/diffLine"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "old",
+            "new"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "replace"
+            },
+            "old": {
+              "$ref": "#/$defs/diffLine"
+            },
+            "new": {
+              "$ref": "#/$defs/diffLine"
+            }
+          }
+        }
+      ]
+    },
+    "diffHunk": {
+      "type": "object",
+      "required": [
+        "oldStart",
+        "newStart",
+        "rows"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "oldStart": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "newStart": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/diffRow"
+          }
+        }
+      }
+    },
+    "diffData": {
+      "description": "Read-only aligned rows for one file. The aggregate row limit across hunks is 500, checked by protocol validation.",
+      "type": "object",
+      "required": [
+        "path",
+        "hunks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "oldPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "change": {
+          "type": "string",
+          "enum": [
+            "added",
+            "deleted",
+            "modified",
+            "renamed"
+          ],
+          "default": "modified"
+        },
+        "title": {
+          "$ref": "#/$defs/label"
+        },
+        "summary": {
+          "$ref": "#/$defs/text"
+        },
+        "hunks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/diffHunk"
+          }
+        },
+        "omittedRows": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     },

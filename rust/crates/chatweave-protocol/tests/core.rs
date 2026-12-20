@@ -323,3 +323,67 @@ fn stream_error_codes_match_the_schema_enum() {
         .collect();
     assert_eq!(codes, chatweave_protocol::STREAM_ERROR_CODES);
 }
+
+#[test]
+fn metric_delta_direction_agrees_with_value() {
+    let validator = Validator::default();
+    for (direction, value, valid) in [
+        ("up", 1, true),
+        ("up", 0, false),
+        ("up", -1, false),
+        ("down", -1, true),
+        ("down", 0, false),
+        ("down", 1, false),
+        ("flat", 0, true),
+        ("flat", 1, false),
+        ("flat", -1, false),
+    ] {
+        let metric = json!({
+            "label": "Latency", "value": 240, "previous": {"value": 320},
+            "delta": {"value": value, "direction": direction}
+        });
+        for (ty, data) in [
+            ("metric", metric.clone()),
+            ("metric_group", json!({"metrics": [metric]})),
+        ] {
+            let block = json!({
+                "id": "metric", "type": ty, "schemaVersion": 1,
+                "data": data, "fallbackText": "Latency"
+            });
+            let result = validator.validate(DocumentKind::Block, &block);
+            if valid {
+                result.unwrap();
+            } else {
+                assert_eq!(result.unwrap_err().code, "metric_delta_direction");
+            }
+        }
+    }
+}
+
+#[test]
+fn diff_row_limit_is_shared_across_hunks() {
+    let validator = Validator::default();
+    let row = json!({"op": "add", "new": ""});
+    let hunk = json!({"oldStart": 0, "newStart": 1, "rows": vec![row; 10]});
+    let mut block = json!({
+        "id": "diff", "type": "diff", "schemaVersion": 1,
+        "data": {"path": "src/config.js", "hunks": vec![hunk; 50]},
+        "fallbackText": "Config changes"
+    });
+    block["data"]["hunks"][0]["rows"][0]["new"] = json!("a".repeat(2000));
+    validator.validate(DocumentKind::Block, &block).unwrap();
+    block["data"]["hunks"][0]["rows"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"op": "add", "new": ""}));
+    validator
+        .validate_schema_only(DocumentKind::Block, &block)
+        .unwrap();
+    assert_eq!(
+        validator
+            .validate(DocumentKind::Block, &block)
+            .unwrap_err()
+            .code,
+        "diff_row_count"
+    );
+}

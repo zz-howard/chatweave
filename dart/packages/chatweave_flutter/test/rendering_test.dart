@@ -93,6 +93,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('default metric fallback preserves previous values and overrides',
+      (tester) async {
+    final metric = {
+      'label': 'Latency',
+      'value': 240,
+      'unit': 'ms',
+      'previous': {'value': 320},
+    };
+    for (final (type, data) in [
+      ('metric', metric),
+      (
+        'metric_group',
+        {
+          'metrics': [metric]
+        }
+      ),
+    ]) {
+      final block = Block.fromJson({
+        'id': type,
+        'type': type,
+        'schemaVersion': 1,
+        'data': data,
+        'fallbackText': 'Latency 240 ms, previous 320 ms',
+      });
+      final registry = BlockRegistry.withDefaults();
+      await tester.pumpWidget(app(registry.render(block)));
+      expect(find.text('Latency 240 ms, previous 320 ms'), findsOneWidget);
+      expect(find.byType(FallbackNote), findsOneWidget);
+      expect(fallbackConversion(block), isNull);
+      registry.override(
+        type,
+        BlockRegistration(build: (_, __) => const Text('Host metric')),
+      );
+      await tester.pumpWidget(app(registry.render(block)));
+      expect(find.text('Host metric'), findsOneWidget);
+      expect(find.byType(FallbackNote), findsNothing);
+    }
+    final registry = BlockRegistry.withDefaults();
+    final oldMetric = Block.fromJson({
+      'id': 'old-metric',
+      'type': 'metric',
+      'schemaVersion': 1,
+      'data': {'label': 'Latency', 'value': 240, 'unit': 'ms'},
+      'fallbackText': 'Latency 240 ms',
+    });
+    await tester.pumpWidget(app(registry.render(oldMetric)));
+    expect(find.byType(MetricTile), findsOneWidget);
+    expect(find.byType(FallbackNote), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   group('messagePlainText', () {
     Message messageWith(List<Json> blocks, {List<Json> steps = const []}) =>
         Message.fromJson({

@@ -1,0 +1,34 @@
+{
+  "id": "diff",
+  "type": "diff",
+  "schemaVersion": 1,
+  "data": {
+    "path": "src/config.js",
+    "hunks": [
+      {
+        "oldStart": 1,
+        "newStart": 1,
+        "rows": [
+          {
+            "op": "context",
+            "text": "a\rb"
+          },
+          {
+            "op": "replace",
+            "old": "timeout: 3",
+            "new": "timeout: 5"
+          },
+          {
+            "op": "delete",
+            "old": "retry: 1"
+          },
+          {
+            "op": "add",
+            "new": ""
+          }
+        ]
+      }
+    ]
+  },
+  "fallbackText": "Update config timeout and retry."
+}

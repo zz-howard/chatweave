@@ -64,6 +64,7 @@ final registry = BlockRegistry.withDefaults()          // 内置 12 种类型的
 | `breakdown` | `BreakdownView` | 自绘环形图，中心显示各部分之和；下方图例逐项列出数值和占比（图例本身就是可读的文字版）；超过调色板长度的部分用降低透明度的同色区分 |
 | `category_series` | `CategorySeriesView` | 自绘柱状图，从零起画（支持负数），`null` 不画柱；参考线为虚线并在图下用文字说明；`assessment` 用主题的提醒色 / 危险色；点按可切换“表格视图” |
 | `diagram` | 本轮 Flutter 默认未注册，按协议显示 `FallbackNote`；图形组件由支持它的宿主通过 `override` 提供 | 图形渲染合同：省略 `direction` 为竖排；横排超过 5 步或块实际宽度小于 520px 时改竖排，箭头随之转向；每步 1–3 个框并排；分组覆盖包含首尾的连续步骤，允许单步组、不得重叠。省略 `link` 为无字单向箭头，省略 `link.arrow` 为 `forward`，最后一步的 `link` 忽略；未知图标只省略图标，框照常画。没有内置转换降级链，直接显示 `fallbackText` |
+| `diff` | 支持该类型的宿主组件 | 单文件只读差异，缺少组件时显示块 fallbackText |
 | `status` | `StatusView` | 状态图标 + 文字；有 `progress` 显示进度条；有 `steps` 显示步骤列表 |
 | `choice` | `ChoiceView` | 选项按钮组；单选 / 多选；块是中断的提问且 `otherInput` 不为 `false` 时，选项后面固定多一个“输入其他内容”（点了进入输入框的回答状态，见 4.5）；已经结束的消息里 `allowFreeText` 时提示“也可以直接发消息回答”；点按后整组显示“提交中”；`state` 非 `open` 时显示**服务端记录的**选项、回答者与时间，并禁用 |
 | `confirmation` | `ConfirmationCard` | 标题、说明、细节表；破坏性操作的确认按钮用主题的“危险”样式，且必须二次点按（或按住）才能提交；是中断的块且 `otherInput` 不为 `false` 时按钮下方有“输入其他内容”；点按后显示“提交中”，服务端确认后才显示“已确认 / 已取消” |
@@ -275,6 +276,10 @@ class ChatWeaveThemeData {
 - 主题不暴露给生产方：服务端和模型永远看不到主题，也无法影响它。
 
 ### 5.2 语义映射
+
+支持 `metric.previous` 的客户端在当前值及单位下显示旧值（默认标签「旧值 / Previous」），共用 unit 和 format。当前值 null 显示「—」，旧值照常显示。变化量和箭头用中性色，评价色仅由显式 assessment 或 delta.assessment 决定。无法完整显示 previous 的客户端应显示块 fallbackText。Flutter 默认指标卡及指标网格遇到 previous 时使用该块 fallbackText；宿主可通过 override 注册支持 previous 的组件。
+
+支持 `diff` 的客户端原样显示每份行文字，HTML 不解释，长行折行，空行保留。行号从各段起始行号开始，context、replace 两侧各加一，delete 旧侧加一，add 新侧加一。行内模式的 replace 展示为先删后加两行。若有 omittedRows，显示「另有 N 行未显示」。块宽至少 720px 默认左右对照，可切行内，窄于 720px 只展示行内。选择按块在当前页面记住，恢复宽屏时恢复选择，刷新回默认。Diff 为只读组件，不提供动作或应用补丁入口。Flutter 默认注册表暂不提供 diff 组件，能力声明不包含 diff。
 
 | 语义 | 主题来源 | 同时必须有的非颜色线索 |
 |---|---|---|

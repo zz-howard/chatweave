@@ -37,7 +37,7 @@ class FoldState {
     }
     if (strictBlocks) {
       validateMessage(checkpoint.json,
-          limits: limits, legacySteps: legacySteps);
+          limits: limits, legacySteps: legacySteps, strictBlocks: true);
     } else {
       limits.checkBytes(checkpoint.json, limits.maxMessageBytes);
     }
@@ -327,7 +327,7 @@ class FoldState {
     if (objects(m['blocks']).length > 64) _fail('limit_exceeded');
     if (strictBlocks) {
       for (final b in objects(m['blocks'])) {
-        validateBlock(b, limits: limits);
+        validateBlock(b, limits: limits, strict: true);
       }
     }
     if (strictBlocks) {

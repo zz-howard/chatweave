@@ -236,8 +236,19 @@ impl Validator {
         self.limits.check_block(block)?;
         Block(block.clone()).typed_data()?;
         let ty = block["type"].as_str().unwrap_or("");
-        if ty == "diagram" {
-            check_diagram(&block["data"])?;
+        let data = &block["data"];
+        match ty {
+            "metric" => check_metric(data, "/data")?,
+            "metric_group" => {
+                if let Some(metrics) = data["metrics"].as_array() {
+                    for (index, metric) in metrics.iter().enumerate() {
+                        check_metric(metric, &format!("/data/metrics/{index}"))?;
+                    }
+                }
+            }
+            "diff" => check_diff(data)?,
+            "diagram" => check_diagram(data)?,
+            _ => (),
         }
         if ty.starts_with("x-") {
             let version = block["schemaVersion"].as_u64().unwrap_or(0) as u32;
@@ -436,6 +447,43 @@ impl Validator {
         Ok(message)
     }
 }
+fn check_metric(data: &Value, path: &str) -> Result<()> {
+    let delta = &data["delta"];
+    if let Some(value) = delta["value"].as_f64() {
+        let consistent = match delta["direction"].as_str() {
+            Some("up") => value > 0.0,
+            Some("down") => value < 0.0,
+            Some("flat") => value == 0.0,
+            _ => true,
+        };
+        if !consistent {
+            return Err(ProtocolError::new(
+                "metric_delta_direction",
+                format!("{path}/delta/direction"),
+                "direction must agree with delta value",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_diff(data: &Value) -> Result<()> {
+    if let Some(hunks) = data["hunks"].as_array() {
+        let mut rows = 0;
+        for hunk in hunks {
+            rows += hunk["rows"].as_array().map_or(0, Vec::len);
+            if rows > 500 {
+                return Err(ProtocolError::new(
+                    "diff_row_count",
+                    "/data/hunks",
+                    "maximum 500 rows across hunks",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn check_diagram(data: &Value) -> Result<()> {
     let Some(steps) = data["steps"].as_array() else {
         return Ok(());

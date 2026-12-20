@@ -78,11 +78,19 @@ void main() {
       final value = object(read(c['file'] as String));
       if (reject == 'schema') {
         expect(checker.accepts(value, c['schema'] as String), isFalse);
+        if (kind == 'block') {
+          expect(() => validateBlock(value, strict: true),
+              throwsA(isA<ProtocolError>()));
+        }
         return;
       }
       void validate() {
-        if (kind == 'block') validateBlock(value);
-        if (kind == 'message') validateMessage(value);
+        if (kind == 'block') {
+          validateBlock(value, strict: c['mode'] != 'consumer');
+        }
+        if (kind == 'message') {
+          validateMessage(value, strictBlocks: c['mode'] != 'consumer');
+        }
         if (kind == 'event') const Limits().checkEvent(value);
       }
 

@@ -115,6 +115,7 @@ v1 里“语义类型 → 组件”的映射是**客户端注册表上的确定�
 | `breakdown` | 一个整体由哪些部分组成（占比） | 环形图 + 图例 | 表格（由数据转换）→ `fallbackText` |
 | `category_series` | 按类别或分段排列的一组数值（各项比大小） | 柱状图 | 表格（由数据转换）→ `fallbackText` |
 | `diagram` | 有序步骤与架构关系（每步可有并排框） | 示意图（由支持它的宿主提供；Flutter 本轮只显示文字兜底） | 直接 `fallbackText`，没有内置转换降级链 |
+| `diff` | 单文件只读差异 | 左右对照 / 行内（支持它的宿主提供） | 直接 `fallbackText` |
 | `status` | 状态与进度（含步骤） | 状态条 / 进度条 | `fallbackText` |
 | `choice` | 请用户从选项中选（如澄清问题） | 选项按钮组 | 编号列表文本，提示用户直接回复 |
 | `confirmation` | 请用户确认或取消某个操作 | 确认卡 | 文本 +“请在新版本中确认” |
@@ -137,6 +138,7 @@ v1 里“语义类型 → 组件”的映射是**客户端注册表上的确定�
 {
   "label": "最高气温", "value": 18, "unit": "°C",
   "format": { "style": "integer" },
+  "previous": { "value": 15 },
   "delta": { "value": 3, "direction": "up", "period": "较昨天" },
   "assessment": { "status": "neutral" },
   "asOf": "2026-10-26"
@@ -144,12 +146,42 @@ v1 里“语义类型 → 组件”的映射是**客户端注册表上的确定�
 ```
 `value` 可以是数字、字符串（如 `"A+"`）或 `null`（暂无数据）。`format` 是语义提示（小数 / 整数 / 百分比 / 货币 / 时长、币种、是否最小货币单位），真正的本地化格式由渲染器完成。
 
+`previous` 是 schemaVersion 1 的可选字段。存在时必须有 `value`，与当前值同为数字、最多 64 字符的字符串或 null，可选 `label`、`asOf`（同当前值的日期规则）。旧值共用当前值的 `unit` 和 `format`，独立单位、格式及其他未知字段均拒绝。旧数据可省略整个 `previous`。
+
+Dart 生产方严格校验及 Rust 生产方校验拒绝未知字段，Dart 消费方仍保留可扩展字段供块级降级处理。发送端语义校验要求 `delta.direction` 与 `delta.value` 一致：`up` 为正、`down` 为负、`flat` 为零。省略 direction 时允许任意合法数字。指标组内每一项执行同一规则。失败时返回校验错误，由生产方修正后再发送或存储。
+
 #### `metric_group`
 
 ```json
 { "title": "今日天气", "metrics": [ { "label": "最高", "value": 18, "unit": "°C" }, { "label": "降水概率", "value": 0.1, "format": { "style": "percent" } } ], "summary": "整体适合户外活动" }
 ```
 1–12 个 `metric`。
+
+#### `diff`
+
+schemaVersion 1。每块描述一个文件，由发送方提供对齐好的差异行。
+
+```json
+{
+  "path": "src/config.js",
+  "change": "modified",
+  "hunks": [
+    { "oldStart": 10, "newStart": 10, "rows": [
+      { "op": "context", "text": "export const config = {" },
+      { "op": "replace", "old": "  timeout: 3000,", "new": "  timeout: 5000," },
+      { "op": "delete", "old": "  retries: 1," },
+      { "op": "add", "new": "  retries: 3," }
+    ] }
+  ]
+}
+```
+
+- `path` 必填，`oldPath` 可选用于改名，均为 1–500 字符的显示文本。`change` 可省略（默认 modified），可取 added / deleted / modified / renamed；可选 title、summary。
+- `hunks` 必有 1–50 段，段内 `oldStart`、`newStart` 为非负整数（新增文件旧侧为 0），`rows` 非空。context 需要 text，add 需要 new，delete 需要 old，replace 两者均需要。每份文字 0–2000 Unicode 字符，不含 CR 或 LF。
+- `omittedRows` 可选，为发送方省略的行数（正整数）。
+- Schema 校验各层闭合对象、行类型、字段类型、必需字段、单段数量、长度及 CR/LF。语义校验累计各段行数，合计最多 500 行。整个块继续受第 9 节字节、深度及节点共同限制，宿主可以设置更严格的整条消息字节上限（例如 65,536 UTF-8 字节），因此实际可发送的行数也受该上限限制。
+- 路径和行文字仅用于显示，块内没有 action 或回调。需要同意修改时，另发现有 confirmation 消息，包含版本与摘要，用户只读确认正文也能判断。
+- 块和整条消息的 fallbackText 应包含关键结论，无法表达时改发 Markdown。客户端不支持 diff 时显示该块的 fallbackText，兄弟块独立渲染。
 
 #### `dataset`
 
@@ -718,6 +750,8 @@ ChatWeave-Protocol: 0.1
 | `data` 内 JSON 嵌套深度 | 6 层（以 `data` 为第 1 层） |
 | 单块 JSON 节点总数（对象 + 数组 + 标量） | 5,000 |
 | `metric_group.metrics` | 12 |
+| `diff` 段数 / 合计行数 / 每份行文字 | 50 / 500 / 2000 字符 |
+| `diff.path`、`diff.oldPath` | 1–500 字符 |
 | `dataset` 列 / 行 | 12 / 200 |
 | `time_series` 序列 / 每条点数 | 6 / 500 |
 | `comparison` 对象 / 维度 / 单元格 | 6 / 12 / 72 |
@@ -738,7 +772,7 @@ ChatWeave-Protocol: 0.1
 
 每条消息最多 5,000 个带序号的事件；生产方须预留停止 / 失败时关闭块、步骤及消息所需的事件额度。
 
-数量与长度上限写在 Schema 里；字节大小、深度、节点数由库的 `Limits` 校验（Schema 难以表达）。宿主可以把限制**调得更严**，不能调得比协议默认更宽（否则别的消费方可能拒收）。超限时生产方必须截断（并填 `totalRows` 之类的说明）或改发 markdown，不得发出超限块。
+Schema 校验单个数组的数量和字段长度。Diff 的跨段合计行数及 metric 的方向一致性由库的语义校验负责；字节大小、深度、节点数由库的 `Limits` 校验。宿主可以把限制**调得更严**，不能调得比协议默认更宽（否则别的消费方可能拒收）。超限时生产方必须截断（并填 `totalRows` 之类的说明）或改发 markdown，不得发出超限块。
 
 ## 10. 与 A2UI 的映射意图（不依赖）
 

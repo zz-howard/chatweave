@@ -10,6 +10,13 @@ import 'theme.dart';
 typedef BlockWidgetBuilder = Widget Function(BuildContext, Block);
 typedef BlockRenderError = void Function(Block, Object);
 
+bool _hasPreviousMetric(Block block) => switch (block.type) {
+      'metric' => block.data.containsKey('previous'),
+      'metric_group' =>
+        objects(block.data['metrics']).any((m) => m.containsKey('previous')),
+      _ => false,
+    };
+
 const _interactionBlockTypes = {'choice', 'confirmation', 'form_intent'};
 
 class BlockRegistration {
@@ -43,10 +50,11 @@ class BlockRegistry {
   factory BlockRegistry.withDefaults({BlockRenderError? onBlockRenderError}) {
     final registry =
         BlockRegistry.markdownOnly(onBlockRenderError: onBlockRenderError);
-    for (final type
-        in builtinTypes.where((t) => t != 'markdown' && t != 'diagram')) {
+    for (final type in builtinTypes) {
+      if (const {'markdown', 'diagram', 'diff'}.contains(type)) continue;
       registry._entries[type] = [
         BlockRegistration(
+            when: (block) => !_hasPreviousMetric(block),
             parse: (_) {},
             placeholder: (_, b) => BlockSkeleton(type: b.type),
             build: (context, b) {
@@ -247,7 +255,7 @@ Block? fallbackConversion(Block b, [BuildContext? context]) {
       }
     });
   }
-  if (b.type == 'metric_group') {
+  if (b.type == 'metric_group' && !_hasPreviousMetric(b)) {
     return Block.fromJson({
       ...b.json,
       'type': 'markdown',

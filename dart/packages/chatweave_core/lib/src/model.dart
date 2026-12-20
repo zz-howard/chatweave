@@ -225,6 +225,7 @@ sealed class BlockData extends WireModel {
         'breakdown' => BreakdownData(json),
         'category_series' => CategorySeriesData(json),
         'diagram' => DiagramData(json),
+        'diff' => DiffData(json),
         'status' => StatusData(json),
         'choice' => ChoiceData(json),
         'confirmation' => ConfirmationData(json),
@@ -243,6 +244,8 @@ class MetricData extends BlockData {
   String get label => this.json['label'] as String;
   Object? get value => this.json['value'];
   String? get unit => this.json['unit'] as String?;
+  Json? get previous =>
+      this.json['previous'] == null ? null : object(this.json['previous']);
 }
 
 class MetricGroupData extends BlockData {
@@ -278,6 +281,13 @@ class BreakdownData extends BlockData {
 class CategorySeriesData extends BlockData {
   CategorySeriesData(super.json);
   List<Json> get points => objects(this.json['points']);
+}
+
+class DiffData extends BlockData {
+  DiffData(super.json);
+  String get path => this.json['path'] as String;
+  String get change => this.json['change'] as String? ?? 'modified';
+  List<Json> get hunks => objects(this.json['hunks']);
 }
 
 class DiagramData extends BlockData {

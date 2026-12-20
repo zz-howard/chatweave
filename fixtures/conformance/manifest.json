@@ -12,6 +12,50 @@
   ],
   "cases": [
     {
+      "name": "metric-previous-valid",
+      "kind": "block",
+      "file": "blocks/metric-previous-valid.json",
+      "schema": "content-block.schema.json"
+    },
+    {
+      "name": "metric-previous-unit-invalid",
+      "kind": "block",
+      "file": "blocks/metric-previous-unit-invalid.json",
+      "schema": "content-block.schema.json",
+      "rejectAt": "schema",
+      "expectedError": "blocks/metric-previous-unit-invalid.expected-error.json"
+    },
+    {
+      "name": "diff-action-invalid",
+      "kind": "block",
+      "file": "blocks/diff-action-invalid.json",
+      "schema": "content-block.schema.json",
+      "rejectAt": "schema",
+      "expectedError": "blocks/diff-action-invalid.expected-error.json"
+    },
+    {
+      "name": "diff-replace-missing-new",
+      "kind": "block",
+      "file": "blocks/diff-replace-missing-new.json",
+      "schema": "content-block.schema.json",
+      "rejectAt": "schema",
+      "expectedError": "blocks/diff-replace-missing-new.expected-error.json"
+    },
+    {
+      "name": "diff-line-break-invalid",
+      "kind": "block",
+      "file": "blocks/diff-line-break-invalid.json",
+      "schema": "content-block.schema.json",
+      "rejectAt": "schema",
+      "expectedError": "blocks/diff-line-break-invalid.expected-error.json"
+    },
+    {
+      "name": "diff-valid",
+      "kind": "block",
+      "file": "blocks/diff-valid.json",
+      "schema": "content-block.schema.json"
+    },
+    {
       "name": "diagram-valid",
       "kind": "block",
       "file": "blocks/diagram-valid.json",

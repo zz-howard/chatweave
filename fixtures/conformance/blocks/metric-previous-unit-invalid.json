@@ -1,0 +1,19 @@
+{
+  "id": "metric",
+  "type": "metric",
+  "schemaVersion": 1,
+  "data": {
+    "label": "Latency",
+    "value": null,
+    "unit": "ms",
+    "format": {
+      "style": "integer"
+    },
+    "previous": {
+      "value": 320,
+      "asOf": "2026-12-20",
+      "unit": "s"
+    }
+  },
+  "fallbackText": "Latency unavailable, previous 320 ms"
+}
